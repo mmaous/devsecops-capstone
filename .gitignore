@@ -1,0 +1,16 @@
+# Node
+node_modules/
+dist/
+npm-debug.log*
+
+# Java
+target/
+*.class
+*.jar
+*.war
+
+# IDE / OS
+.idea/
+.vscode/
+*.DS_Store
+test.txt
