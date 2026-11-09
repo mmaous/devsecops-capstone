@@ -14,3 +14,5 @@ target/
 .vscode/
 *.DS_Store
 test.txt
+*.csv
+PLAN.md
