@@ -1,43 +1,14 @@
 import { useState } from "react";
 import StatusMessage from "./StatusMessage";
-
-const CURRENCIES = ["USD", "EUR", "GBP"];
-
-const INITIAL_FORM = {
-  cardholderName: "",
-  cardNumber: "",
-  expirationDate: "",
-  cvv: "",
-  amount: "",
-  currency: "USD",
-};
-
-function validate(form) {
-  const errors = {};
-
-  if (!form.cardholderName.trim()) {
-    errors.cardholderName = "Cardholder name is required.";
-  }
-
-  if (!/^\d{16}$/.test(form.cardNumber.replace(/\s/g, ""))) {
-    errors.cardNumber = "Card number must be 16 digits.";
-  }
-
-  if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(form.expirationDate)) {
-    errors.expirationDate = "Use MM/YY format.";
-  }
-
-  if (!/^\d{3}$/.test(form.cvv)) {
-    errors.cvv = "CVV must be 3 digits.";
-  }
-
-  const amt = parseFloat(form.amount);
-  if (Number.isNaN(amt) || amt <= 0) {
-    errors.amount = "Enter a valid amount greater than 0.";
-  }
-
-  return errors;
-}
+import { processPayment } from "../services/api";
+import {
+  CURRENCIES,
+  INITIAL_FORM,
+  formatCardNumber,
+  formatExpirationDate,
+  formatCvv,
+  validatePaymentForm,
+} from "../utils/cardUtils";
 
 function Field({ label, id, error, children }) {
   return (
@@ -64,7 +35,7 @@ export default function PaymentForm() {
   const [status, setStatus] = useState({ type: null, message: "" });
   const [loading, setLoading] = useState(false);
 
-  const input = (name) =>
+  const inputStyle = (name) =>
     [
       "w-full rounded-lg border bg-white px-3 py-2 text-[14px] text-neutral-950 outline-none",
       "placeholder:text-neutral-400",
@@ -74,10 +45,20 @@ export default function PaymentForm() {
         : "border-neutral-200 hover:border-neutral-300 focus:border-neutral-950 focus:ring-2 focus:ring-neutral-950/10",
     ].join(" ");
 
-  function onChange(e) {
+  function handleChange(e) {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    // clear error once they start typing again
+    let formattedValue = value;
+
+    if (name === "cardNumber") {
+      formattedValue = formatCardNumber(value);
+    } else if (name === "expirationDate") {
+      formattedValue = formatExpirationDate(value);
+    } else if (name === "cvv") {
+      formattedValue = formatCvv(value);
+    }
+
+    setForm((prev) => ({ ...prev, [name]: formattedValue }));
+
     if (errors[name]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -87,11 +68,11 @@ export default function PaymentForm() {
     }
   }
 
-  async function onSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setStatus({ type: null, message: "" });
 
-    const validationErrors = validate(form);
+    const validationErrors = validatePaymentForm(form);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -101,28 +82,21 @@ export default function PaymentForm() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/payments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cardholderName: form.cardholderName.trim(),
-          cardNumber: form.cardNumber.replace(/\s/g, ""),
-          expirationDate: form.expirationDate,
-          cvv: form.cvv,
-          amount: parseFloat(form.amount),
-          currency: form.currency,
-        }),
-      });
+      const payload = {
+        cardholderName: form.cardholderName.trim(),
+        cardNumber: form.cardNumber.replace(/\s/g, ""),
+        expirationDate: form.expirationDate,
+        cvv: form.cvv,
+        amount: parseFloat(form.amount),
+        currency: form.currency,
+      };
 
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.message || `Request failed (${res.status})`);
-      }
+      const result = await processPayment(payload);
+      const transactionId = result.transactionId || result.id || "OK";
 
-      const data = await res.json();
       setStatus({
         type: "success",
-        message: `Payment processed — Transaction ${data.transactionId}`,
+        message: `Payment processed — Transaction ${transactionId}`,
       });
       setForm(INITIAL_FORM);
     } catch (err) {
@@ -136,7 +110,7 @@ export default function PaymentForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div className="space-y-1">
         <h2 className="text-[15px] font-semibold tracking-tight text-neutral-950">
           Submit payment
@@ -154,10 +128,10 @@ export default function PaymentForm() {
           type="text"
           name="cardholderName"
           value={form.cardholderName}
-          onChange={onChange}
+          onChange={handleChange}
           placeholder="Jane Doe"
           autoComplete="cc-name"
-          className={input("cardholderName")}
+          className={inputStyle("cardholderName")}
         />
       </Field>
 
@@ -167,12 +141,12 @@ export default function PaymentForm() {
           type="text"
           name="cardNumber"
           value={form.cardNumber}
-          onChange={onChange}
+          onChange={handleChange}
           placeholder="1234 5678 9012 3456"
           maxLength={19}
           inputMode="numeric"
           autoComplete="cc-number"
-          className={input("cardNumber")}
+          className={inputStyle("cardNumber")}
         />
       </Field>
 
@@ -183,11 +157,11 @@ export default function PaymentForm() {
             type="text"
             name="expirationDate"
             value={form.expirationDate}
-            onChange={onChange}
+            onChange={handleChange}
             placeholder="MM/YY"
             maxLength={5}
             autoComplete="cc-exp"
-            className={input("expirationDate")}
+            className={inputStyle("expirationDate")}
           />
         </Field>
 
@@ -197,12 +171,12 @@ export default function PaymentForm() {
             type="text"
             name="cvv"
             value={form.cvv}
-            onChange={onChange}
+            onChange={handleChange}
             placeholder="123"
             maxLength={3}
             inputMode="numeric"
             autoComplete="cc-csc"
-            className={input("cvv")}
+            className={inputStyle("cvv")}
           />
         </Field>
       </div>
@@ -215,11 +189,11 @@ export default function PaymentForm() {
               type="number"
               name="amount"
               value={form.amount}
-              onChange={onChange}
+              onChange={handleChange}
               placeholder="0.00"
               min="0.01"
               step="0.01"
-              className={input("amount")}
+              className={inputStyle("amount")}
             />
           </Field>
         </div>
@@ -230,8 +204,8 @@ export default function PaymentForm() {
               id="currency"
               name="currency"
               value={form.currency}
-              onChange={onChange}
-              className={input("currency")}
+              onChange={handleChange}
+              className={inputStyle("currency")}
             >
               {CURRENCIES.map((c) => (
                 <option key={c} value={c}>
