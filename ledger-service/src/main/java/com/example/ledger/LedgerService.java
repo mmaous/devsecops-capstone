@@ -1,5 +1,6 @@
 package com.example.ledger;
 
+import com.example.ledger.dto.LedgerResponse;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
@@ -15,11 +16,12 @@ public class LedgerService {
         this.repository = repository;
     }
 
-    public LedgerEntry record(UUID paymentId) {
+    public LedgerResponse record(UUID paymentId) {
         LedgerEntry entry = new LedgerEntry();
         entry.setPaymentId(paymentId);
         entry.setStatus("RECORDED");
         entry.setRecordedAt(Timestamp.from(Instant.now()));
-        return repository.save(entry);
+        entry = repository.save(entry);
+        return LedgerResponse.fromEntity(entry);
     }
 }
