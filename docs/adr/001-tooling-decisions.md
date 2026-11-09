@@ -1,11 +1,27 @@
 # ADR 001: CI/CD & Security Tooling Selection
 
-## Context
-The platform requires a zero-trust deployment pipeline enforcing security scanning and supply-chain integrity without exposing cluster credentials to CI.
+## Status
+Accepted
 
-## Decisions
-1. **Deployment Strategy:** Argo CD (pull-based GitOps). Prevents inbound access from CI runners to the internal cluster.
-2. **Registry & Signing:** GitHub Container Registry (GHCR) with Cosign keyless signing via GitHub OIDC.
-3. **SAST:** SonarQube Community Build mapped to PR quality gates.
-4. **Policy Engine:** Kyverno. Chosen over Gatekeeper for native, simplified `verifyImages` integration with Cosign.
-5. **Secrets Management:** HashiCorp Vault with Kubernetes Auth and dynamic PostgreSQL credentials, replacing static etcd Secrets.
+## Context
+The Payments Platform operates under zero-trust principles and simulates compliance with PCI-DSS v4.0.1 and DORA. We require automated security controls throughout the software lifecycle without leaking infrastructure credentials to CI runners or running uncontrolled privileged containers in the cluster.
+
+## Decision
+We select the following core tooling stack:
+
+1. **Deployment Architecture: Pull-based GitOps (Argo CD)**
+   - *Alternative Considered*: Push-based GitHub Actions (`kubectl apply` with cluster kubeconfig).
+   - *Justification*: Prevents storing long-lived Kubernetes cluster-admin credentials in GitHub secrets. The cluster securely pulls desired state from Git.
+2. **Registry & Image Integrity: GitHub Container Registry (GHCR) + Cosign**
+   - *Alternative Considered*: Self-hosted Harbor / static GPG keys.
+   - *Justification*: Keyless signing via GitHub OIDC eliminates static private key management and storage risks. Signatures are verified against the Git commit workflow identity.
+3. **Static Application Security Testing (SAST): SonarQube Community**
+   - *Alternative Considered*: Checkmarx (Commercial).
+   - *Justification*: Emulates enterprise SAST quality gates locally and on dedicated infrastructure without commercial licensing costs.
+4. **Policy & Admission Engine: Kyverno**
+   - *Alternative Considered*: OPA Gatekeeper (Rego).
+   - *Justification*: Native Kubernetes CRDs with first-class, declarative `verifyImages` integration for Cosign. Avoids complex Rego coding for signature checks.
+
+## Consequences
+- **Positive**: Zero cluster credentials in CI, verifiable software supply chain, automated gatekeeping.
+- **Negative**: Argo CD and Kyverno controller overhead (~500MB RAM combined) on resource-constrained lab nodes.
