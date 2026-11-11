@@ -16,3 +16,9 @@ target/
 test.txt
 *.csv
 PLAN.md
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
