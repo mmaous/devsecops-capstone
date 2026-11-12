@@ -1,5 +1,5 @@
 # build stage
-FROM --platform=linux/arm64 node:22-alpine AS build
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ RUN npm run build
 
 
 # runtime — just nginx serving the static bundle
-FROM --platform=linux/arm64 nginx:stable-alpine AS runtime
+FROM nginx:stable-alpine AS runtime
 
 RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf

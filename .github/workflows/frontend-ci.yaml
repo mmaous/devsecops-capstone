@@ -20,10 +20,12 @@ defaults:
 
 jobs:
   build:
-    name: Build & Bundle
-    runs-on: ubuntu-24.04
+    name: Build & Bundle (${{ matrix.runner }}, node ${{ matrix.node-version }})
+    runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
         node-version: [22.x, 24.x]
 
     steps:
@@ -62,9 +64,13 @@ jobs:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
   sca-scan:
-    name: SCA Vulnerability Scan (Trivy)
-    runs-on: ubuntu-24.04
+    name: SCA Vulnerability Scan (Trivy, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
