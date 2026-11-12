@@ -1,5 +1,5 @@
 # build stage
-FROM node:22-alpine AS build
+FROM node:alpine AS build
 
 WORKDIR /app
 
@@ -13,6 +13,7 @@ RUN npm run build
 
 # runtime — just nginx serving the static bundle
 FROM nginx:stable-alpine AS runtime
+RUN apk upgrade --no-cache libxslt # security patch libxslt (trivy HIGH findings, fixed in 1.1.43-r4).
 
 RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf

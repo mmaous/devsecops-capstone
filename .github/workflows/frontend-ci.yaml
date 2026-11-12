@@ -56,7 +56,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run SonarQube Scan
-        uses: sonarsource/sonarqube-scan-action@v5
+        uses: sonarsource/sonarqube-scan-action@55e44800a8f495208cce6e4e82f5dedb45fcf0ef #v7.2.0
         with:
           projectBaseDir: frontend
         env:
