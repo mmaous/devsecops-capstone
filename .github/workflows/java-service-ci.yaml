@@ -1,0 +1,102 @@
+name: Java Service CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      service-dir:
+        description: Service directory and Sonar project key
+        required: true
+        type: string
+    secrets:
+      SONAR_TOKEN:
+        required: true
+      SONAR_HOST_URL:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.service-dir }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: ${{ inputs.service-dir }}/pom.xml
+
+      - name: Run Maven Build and Unit Tests
+        run: ./mvnw -B clean verify
+
+  sast-sonarqube:
+    name: SAST Quality Gate (SonarQube)
+    runs-on: ubuntu-24.04
+    needs: build-and-test
+    defaults:
+      run:
+        working-directory: ${{ inputs.service-dir }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: ${{ inputs.service-dir }}/pom.xml
+
+      - name: Run SonarQube SAST Analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          ./mvnw -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.projectKey=${{ inputs.service-dir }} \
+            -Dsonar.projectName=${{ inputs.service-dir }} \
+            -Dsonar.qualitygate.wait=true
+
+  sca-scan:
+    name: SCA Vulnerability Scan (Trivy, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    needs: build-and-test
+    defaults:
+      run:
+        working-directory: ${{ inputs.service-dir }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Build container image
+        run: docker build -t ${{ inputs.service-dir }}:${{ github.sha }} .
+
+      - name: Run Trivy container scanner
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: '${{ inputs.service-dir }}:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
