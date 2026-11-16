@@ -201,10 +201,13 @@ jobs:
 
       - name: Generate CycloneDX SBOM (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           image-ref: ${{ needs.build-and-push.outputs.image-tag }}
           format: 'cyclonedx'
-          output: ${{ github.workspace }}/${{ inputs.service-dir }}/sbom.cdx.json
+          output: 'sbom-${{ inputs.service-dir }}-${{ github.sha }}.cdx.json'
 
       - name: Attest SBOM with Cosign
         env:
@@ -215,4 +218,4 @@ jobs:
           for tag in ${TAGS}; do
             images+="${tag}@${DIGEST} "
           done
-          cosign attest --yes --predicate ${{ github.workspace }}/${{ inputs.service-dir }}/sbom.cdx.json --type cyclonedx ${images}
+          cosign attest --yes --predicate "sbom-${{ inputs.service-dir }}-${{ github.sha }}.cdx.json" --type cyclonedx ${images}

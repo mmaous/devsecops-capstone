@@ -1,4 +1,4 @@
-name: Frontend CI
+name: frontend-ci
 
 on:
   push:
@@ -19,14 +19,13 @@ permissions:
 env:
   SERVICE_NAME: frontend
 
-defaults:
-  run:
-    working-directory: frontend
-
 jobs:
   build:
     name: Build & Bundle (${{ matrix.runner }}, node ${{ matrix.node-version }})
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: frontend
     strategy:
       fail-fast: false
       matrix:
@@ -83,6 +82,9 @@ jobs:
     name: SCA Vulnerability Scan (Trivy, ${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     needs: build
+    defaults:
+      run:
+        working-directory: frontend
     strategy:
       fail-fast: false
       matrix:
@@ -218,10 +220,13 @@ jobs:
 
       - name: Generate CycloneDX SBOM (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           image-ref: ${{ needs.build-and-push.outputs.image-tag }}
           format: 'cyclonedx'
-          output: ${{ github.workspace }}/${{ env.SERVICE_NAME }}/sbom.cdx.json
+          output: 'sbom-${{ env.SERVICE_NAME }}-${{ github.sha }}.cdx.json'
 
       - name: Attest SBOM with Cosign
         env:
@@ -232,4 +237,4 @@ jobs:
           for tag in ${TAGS}; do
             images+="${tag}@${DIGEST} "
           done
-          cosign attest --yes --predicate ${{ github.workspace }}/${{ env.SERVICE_NAME }}/sbom.cdx.json --type cyclonedx ${images}
+          cosign attest --yes --predicate "sbom-${{ env.SERVICE_NAME }}-${{ github.sha }}.cdx.json" --type cyclonedx ${images}
