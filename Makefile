@@ -1,11 +1,12 @@
 REGISTRY    ?= ghcr.io
 OWNER       ?= mmaous
+REPO        ?= devsecops-capstone
 TAG         ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "latest")
 ENGINE      ?= $(shell which podman 2>/dev/null || which docker 2>/dev/null || echo "podman")
 
-IMAGE_FRONTEND ?= $(REGISTRY)/$(OWNER)/frontend
-IMAGE_PAYMENTS ?= $(REGISTRY)/$(OWNER)/payments-service
-IMAGE_LEDGER   ?= $(REGISTRY)/$(OWNER)/ledger-service
+IMAGE_FRONTEND ?= $(REGISTRY)/$(OWNER)/$(REPO)/frontend
+IMAGE_PAYMENTS ?= $(REGISTRY)/$(OWNER)/$(REPO)/payments-service
+IMAGE_LEDGER   ?= $(REGISTRY)/$(OWNER)/$(REPO)/ledger-service
 
 .PHONY: all help build-all build-frontend build-payments build-ledger push-all push-frontend push-payments push-ledger clean
 
