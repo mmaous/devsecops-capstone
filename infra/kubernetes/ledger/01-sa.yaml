@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ledger-service
+  namespace: payments-cde
+imagePullSecrets:
+  - name: "ghcr-pull-secret"

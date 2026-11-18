@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: payments-cde
+data:
+  01-init-dbs.sql: |
+    CREATE DATABASE payments;
+    CREATE DATABASE ledger;
+
+    CREATE ROLE payments_app NOLOGIN;
+    CREATE ROLE ledger_app NOLOGIN;
+
+    \c payments
+    GRANT USAGE, CREATE ON SCHEMA public TO payments_app;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO payments_app;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO payments_app;
+
+    \c ledger
+    GRANT USAGE, CREATE ON SCHEMA public TO ledger_app;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO ledger_app;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO ledger_app;
