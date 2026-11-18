@@ -1,2 +1,3 @@
 e5b9fa3f88faa31423af6cb5c369c43bff6c35fe:test-leak.env:stripe-access-token:1
 698a846c5d03bea54f3a608d77fd5a2d4f5732bf:payments-service/src/main/resources/application.yaml:stripe-access-token:1
+e3476a32bf329cdcf353420f68cf0c285695c2eb:payments-service/src/main/resources/application.yaml:stripe-access-token:1
