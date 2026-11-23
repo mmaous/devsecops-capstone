@@ -1,0 +1,48 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow Latest Tag
+    policies.kyverno.io/category: Best Practices / Supply Chain
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Ensures that all container images deployed in the CDE specify an immutable
+      tag or sha256 digest, preventing the use of ':latest' or untagged images.
+spec:
+  # Action to take when a validation fails: Deny rejects the admission request immediately
+  validationActions: [Deny]
+
+  # Failure policy: if CEL expression compilation or evaluation fails, fail closed
+  failurePolicy: Fail
+
+  # Target only specific resources and namespaces
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: ['v1']
+        resources: ['pods']
+        operations: ['CREATE', 'UPDATE']
+    # Scope enforcement strictly to Cardholder Data Environment
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: payments-cde
+
+  # CEL validation rules
+  validations:
+    # Rule 1: Validate main application containers
+    - expression: >-
+        object.spec.containers.all(c,
+          !c.image.endsWith(':latest') &&
+          (c.image.contains(':') || c.image.contains('@'))
+        )
+      message: "Containers in payments-cde must not use ':latest' tag or omit tag. Use immutable tag or digest."
+
+    # Rule 2: Validate init containers (if present)
+    - expression: >-
+        !has(object.spec.initContainers) ||
+        object.spec.initContainers.all(c,
+          !c.image.endsWith(':latest') &&
+          (c.image.contains(':') || c.image.contains('@'))
+        )
+      message: "Init containers in payments-cde must not use ':latest' tag or omit tag. Use immutable tag or digest."

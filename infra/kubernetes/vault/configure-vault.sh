@@ -9,7 +9,9 @@ APP_NS="payments-cde"
 PG_USER=$(kubectl get secret postgres-admin -n "$APP_NS" -o jsonpath='{.data.POSTGRES_USER}' | base64 -d)
 PG_PASS=$(kubectl get secret postgres-admin -n "$APP_NS" -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d)
 
-kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" -- sh -s "$PG_USER" "$PG_PASS" <<'EOF'
+VAULT_TOKEN="${VAULT_TOKEN:?export VAULT_TOKEN (root or admin token) before running}"
+
+kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" --  env VAULT_TOKEN="$VAULT_TOKEN"  sh -s "$PG_USER" "$PG_PASS" <<'EOF'
 set -eu
 PG_USER="$1"
 PG_PASS="$2"
