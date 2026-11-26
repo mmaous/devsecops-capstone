@@ -1,0 +1,34 @@
+--- #   Payments -> Ledger
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: np-pg-service
+  namespace: payments-cde
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+  - Ingress
+  #- Egress
+  ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: payments-cde
+        podSelector:
+          matchExpressions:
+            - key: app
+              operator: In
+              values:
+                - payments-service
+                - ledger-service
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: hcp-vault
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: vault
+      ports:
+        - protocol: TCP
+          port: 5432
