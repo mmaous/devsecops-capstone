@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 
 public record PaymentRequest(
-    @NotBlank(message = "Cardholder name is required")
-    String cardholderName,
+    @NotBlank(message = "Cardholder name is required") @Size(max = 100)
+    String cardHolderName,
 
     @NotBlank(message = "Card number is required")
     @Pattern(regexp = "^\\d{16}$", message = "Card number must be 16 digits")

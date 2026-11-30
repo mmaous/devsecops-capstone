@@ -25,6 +25,7 @@ class PaymentControllerTest {
             public PaymentResponse createPayment(PaymentRequest req) {
                 return new PaymentResponse(
                         expectedId,
+                        "John Doe"
                         "************3456",
                         req.amount(),
                         req.currency(),
@@ -60,6 +61,7 @@ class PaymentControllerTest {
         Payment payment = new Payment();
         payment.setId(UUID.randomUUID());
         payment.setCardNumber("1234567890123456");
+        payment.setCardHolderName("John Doe");
         payment.setAmount(new BigDecimal("75.00"));
         payment.setCurrency("EUR");
         payment.setStatus("PROCESSED");

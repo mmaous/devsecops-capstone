@@ -16,6 +16,8 @@ public class Payment {
     @Column(name = "card_number")
     private String cardNumber;
 
+    @Column(name = "card_holder_name", length = 100)
+    private String cardHolderName;
     private BigDecimal amount;
 
     private String currency;
@@ -30,6 +32,9 @@ public class Payment {
 
     public String getCardNumber() { return cardNumber; }
     public void setCardNumber(String cardNumber) { this.cardNumber = cardNumber; }
+
+    public String getCardHolderName() { return cardHolderName; }
+    public void setCardHolderName(String cardHolderName) { this.cardHolderName = cardHolderName; }
 
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }

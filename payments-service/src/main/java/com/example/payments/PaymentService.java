@@ -35,6 +35,7 @@ public class PaymentService {
     public PaymentResponse createPayment(PaymentRequest request) {
         Payment payment = new Payment();
         payment.setCardNumber(request.cardNumber());
+        payment.setCardHolderName(request.cardHolderName());
         payment.setAmount(request.amount());
         payment.setCurrency(request.currency());
         payment.setStatus("PENDING");
