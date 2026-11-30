@@ -5,7 +5,7 @@
 export const CURRENCIES = ["USD", "EUR", "GBP"];
 
 export const INITIAL_FORM = {
-  cardholderName: "",
+  cardHolderName: "",
   cardNumber: "",
   expirationDate: "",
   cvv: "",
@@ -45,8 +45,8 @@ export function formatCvv(value) {
 export function validatePaymentForm(form) {
   const errors = {};
 
-  if (!form.cardholderName.trim()) {
-    errors.cardholderName = "Cardholder name is required.";
+  if (!form.cardHolderName.trim()) {
+    errors.cardHolderName = "Cardholder name is required.";
   }
 
   const rawCard = form.cardNumber.replace(/\s/g, "");

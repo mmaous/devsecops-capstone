@@ -38,7 +38,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          image: ghcr.io/mmaous/devsecops-capstone/payments-service@sha256:725ed57aea82dc8e4c87026344fa7bc18b4df43d9b5b7277042e95e63828ddf0
+          image: ghcr.io/mmaous/devsecops-capstone/payments-service@sha256:8fcfd712ff98669b35c0ec89731ddba3f4d905238e7c6eb8e63092f4b7220889
           env:
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres.payments-cde.svc.cluster.local:5432/payments"

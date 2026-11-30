@@ -83,7 +83,7 @@ export default function PaymentForm() {
 
     try {
       const payload = {
-        cardholderName: form.cardholderName.trim(),
+        cardHolderName: form.cardHolderName.trim(),
         cardNumber: form.cardNumber.replace(/\s/g, ""),
         expirationDate: form.expirationDate,
         cvv: form.cvv,
@@ -122,16 +122,16 @@ export default function PaymentForm() {
 
       <div className="h-px bg-neutral-100" />
 
-      <Field label="Cardholder Name" id="cardholderName" error={errors.cardholderName}>
+      <Field label="Cardholder Name" id="cardHolderName" error={errors.cardHolderName}>
         <input
-          id="cardholderName"
+          id="cardHolderName"
           type="text"
-          name="cardholderName"
-          value={form.cardholderName}
+          name="cardHolderName"
+          value={form.cardHolderName}
           onChange={handleChange}
           placeholder="Jane Doe"
           autoComplete="cc-name"
-          className={inputStyle("cardholderName")}
+          className={inputStyle("cardHolderName")}
         />
       </Field>
 
