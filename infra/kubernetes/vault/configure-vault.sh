@@ -1,80 +1,72 @@
 #!/usr/bin/env bash
+# Idempotent Vault setup: audit, K8s auth, policies, DB engine, dynamic roles.
+# Usage: VAULT_TOKEN=<admin token> ./configure-vault.sh
 set -euo pipefail
 
 VAULT_NS="hcp-vault"
 VAULT_POD="vault-0"
 APP_NS="payments-cde"
 
-# Fetch initial DB admin credentials from K8s Secret without storing them in Git
+VAULT_TOKEN="${VAULT_TOKEN:?export VAULT_TOKEN (root or admin token) before running}"
+
+# Bootstrap DB admin creds from the K8s Secret (never stored in Git history of Vault config)
 PG_USER=$(kubectl get secret postgres-admin -n "$APP_NS" -o jsonpath='{.data.POSTGRES_USER}' | base64 -d)
 PG_PASS=$(kubectl get secret postgres-admin -n "$APP_NS" -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d)
 
-VAULT_TOKEN="${VAULT_TOKEN:?export VAULT_TOKEN (root or admin token) before running}"
-
-kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" --  env VAULT_TOKEN="$VAULT_TOKEN"  sh -s "$PG_USER" "$PG_PASS" <<'EOF'
+kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" -- env VAULT_TOKEN="$VAULT_TOKEN" sh -s "$PG_USER" "$PG_PASS" <<'EOF'
 set -eu
 PG_USER="$1"
 PG_PASS="$2"
 
-# 1. Enable file audit logging (idempotent)
+# 1. Audit logging
 vault audit list | grep -q "^file/" || vault audit enable file file_path=/vault/file/audit.log
 
-# 2. Configure Kubernetes auth
+# 2. Kubernetes auth
 vault auth list | grep -q "^kubernetes/" || vault auth enable kubernetes
 vault write auth/kubernetes/config \
     kubernetes_host="https://${KUBERNETES_PORT_443_TCP_ADDR}:443" \
     token_reviewer_jwt="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
     kubernetes_ca_cert=@/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
 
-# 3. Write least-privilege ACL policies
-vault policy write payments-policy - <<POLICY
-path "database/creds/payments-role" {
+# 3. Least-privilege policies + 4. SA -> role bindings
+for r in payments ledger; do
+vault policy write ${r}-policy - <<POLICY
+path "database/creds/${r}-role" {
   capabilities = ["read"]
 }
 POLICY
 
-vault policy write ledger-policy - <<POLICY
-path "database/creds/ledger-role" {
-  capabilities = ["read"]
-}
-POLICY
-
-# 4. Bind Kubernetes ServiceAccounts to Vault roles
-vault write auth/kubernetes/role/payments-role \
-    bound_service_account_names=payments-service \
+vault write auth/kubernetes/role/${r}-role \
+    bound_service_account_names=${r}-service \
     bound_service_account_namespaces=payments-cde \
-    policies=payments-policy \
+    policies=${r}-policy \
     ttl=1h
+done
 
-vault write auth/kubernetes/role/ledger-role \
-    bound_service_account_names=ledger-service \
-    bound_service_account_namespaces=payments-cde \
-    policies=ledger-policy \
-    ttl=1h
-
-# 5. Configure PostgreSQL dynamic secrets engine and rotate root credentials
+# 5. DB secrets engine. Config + rotate-root run ONCE: after rotation the
+#    bootstrap password in the K8s Secret is stale, so re-running would fail.
 vault secrets list | grep -q "^database/" || vault secrets enable database
-vault write database/config/postgresql \
-    plugin_name=postgresql-database-plugin \
-    allowed_roles="payments-role,ledger-role" \
-    connection_url="postgresql://{{username}}:{{password}}@postgres.payments-cde.svc.cluster.local:5432/postgres?sslmode=disable" \
-    username="${PG_USER}" \
-    password="${PG_PASS}"
+if vault read database/config/postgresql >/dev/null 2>&1; then
+  echo "database/config/postgresql exists, skipping config and rotate-root"
+else
+  vault write database/config/postgresql \
+      plugin_name=postgresql-database-plugin \
+      allowed_roles="payments-role,ledger-role" \
+      connection_url="postgresql://{{username}}:{{password}}@postgres.payments-cde.svc.cluster.local:5432/postgres?sslmode=disable" \
+      username="${PG_USER}" \
+      password="${PG_PASS}"
+  vault write -force database/rotate-root/postgresql
+fi
 
-vault write -force database/rotate-root/postgresql
-
-# 6. Define dynamic database roles with 1h TTL
-vault write database/roles/payments-role \
+# 6. Dynamic roles. SET ROLE makes every dynamic user act as the group role,
+#    so tables are owned by <svc>_app and survive credential rotation.
+for r in payments ledger; do
+vault write database/roles/${r}-role \
     db_name=postgresql \
-    creation_statements="CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' INHERIT; GRANT payments_app TO \"{{name}}\";" \
+    creation_statements="CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' INHERIT; GRANT ${r}_app TO \"{{name}}\"; ALTER ROLE \"{{name}}\" SET ROLE ${r}_app;" \
     revocation_statements="REASSIGN OWNED BY \"{{name}}\" TO postgres; DROP OWNED BY \"{{name}}\"; DROP ROLE IF EXISTS \"{{name}}\";" \
     default_ttl="1h" \
     max_ttl="24h"
-
-vault write database/roles/ledger-role \
-    db_name=postgresql \
-    creation_statements="CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' INHERIT; GRANT ledger_app TO \"{{name}}\";" \
-    revocation_statements="REASSIGN OWNED BY \"{{name}}\" TO postgres; DROP OWNED BY \"{{name}}\"; DROP ROLE IF EXISTS \"{{name}}\";" \
-    default_ttl="1h" \
-    max_ttl="24h"
+done
+echo "Vault configuration complete."
 EOF
