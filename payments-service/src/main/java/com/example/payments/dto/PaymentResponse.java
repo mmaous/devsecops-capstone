@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public record PaymentResponse(
     UUID transactionId,
-    String cardHolderName
+    String cardHolderName,
     String maskedCardNumber,
     BigDecimal amount,
     String currency,
@@ -17,7 +17,7 @@ public record PaymentResponse(
     public static PaymentResponse fromEntity(Payment payment) {
         return new PaymentResponse(
             payment.getId(),
-            payment.getCardHolderName()
+            payment.getCardHolderName(),
             maskPan(payment.getCardNumber()),
             payment.getAmount(),
             payment.getCurrency(),

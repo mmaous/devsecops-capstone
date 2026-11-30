@@ -25,7 +25,7 @@ class PaymentControllerTest {
             public PaymentResponse createPayment(PaymentRequest req) {
                 return new PaymentResponse(
                         expectedId,
-                        "John Doe"
+                        "John Doe",
                         "************3456",
                         req.amount(),
                         req.currency(),
