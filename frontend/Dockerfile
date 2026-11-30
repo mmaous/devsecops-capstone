@@ -16,7 +16,7 @@ FROM nginx:stable-alpine AS runtime
 RUN apk upgrade --no-cache libxslt # security patch libxslt (trivy HIGH findings, fixed in 1.1.43-r4).
 
 RUN rm /etc/nginx/conf.d/default.conf
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # run as non-root
