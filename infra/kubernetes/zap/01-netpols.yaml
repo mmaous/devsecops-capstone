@@ -1,0 +1,46 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-zap-to-payments
+  namespace: payments-cde
+spec:
+  podSelector:
+    matchLabels:
+      app: payments-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: zap-scanner
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dast
+      ports:
+        - protocol: TCP
+          port: 8080
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-zap-to-frontend
+  namespace: edge
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: zap-scanner
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dast
+      ports:
+        - protocol: TCP
+          port: 8080

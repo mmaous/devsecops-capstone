@@ -1,0 +1,62 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: zap-day6-scan
+  namespace: dast
+  labels:
+    app: zap-scanner
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: zap-scanner
+    spec:
+      restartPolicy: Never
+      securityContext: { fsGroup: 1000 }
+      initContainers:
+        - name: zap-frontend-baseline
+          image: ghcr.io/zaproxy/zaproxy:stable
+          command:
+            - zap-baseline.py
+            - -t
+            - http://frontend.edge.svc.cluster.local
+            - -r
+            - frontend-baseline.html
+            - -J
+            - frontend-baseline.json
+            - -I
+          volumeMounts:
+            - name: zap-reports
+              mountPath: /zap/wrk
+
+        - name: zap-payments-api
+          image: ghcr.io/zaproxy/zaproxy:stable
+          command:
+            - zap-api-scan.py
+            - -t
+            - http://payments-service.payments-cde.svc.cluster.local:8080/api/v3/api-docs
+            - -f
+            - openapi
+            - -r
+            - payments-api.html
+            - -J
+            - payments-api.json
+            - -I
+          volumeMounts:
+            - name: zap-reports
+              mountPath: /zap/wrk
+
+      containers:
+        # we can use a more robust approach like artifacts, or s3!
+        - name: report-holder
+          image: busybox:1.36
+          command: ["sh", "-c", "ls -la /zap/wrk && sleep 600"]
+          volumeMounts:
+            - name: zap-reports
+              mountPath: /zap/wrk
+
+      volumes:
+        - name: zap-reports
+          emptyDir: {}
