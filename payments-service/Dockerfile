@@ -13,6 +13,8 @@ RUN ./mvnw clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
+RUN apk upgrade --no-cache
+
 # Create a non-root user and group (Required for PSS Restricted)
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 USER appuser:appgroup
