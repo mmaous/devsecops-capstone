@@ -38,7 +38,11 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          image: ghcr.io/mmaous/devsecops-capstone/ledger-service@sha256:3ec47e8c4d7537aee5415ecf50722ffbe1f85cf8f3d9a208c5ca513764db1afa
+          image: ghcr.io/mmaous/devsecops-capstone/ledger-service@sha256:336b091d1ddb186d29b18258f43a6e4aeef3f2aea5114dba020ae16783ec7309
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
           env:
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres.payments-cde.svc.cluster.local:5432/ledger"
@@ -51,9 +55,11 @@ spec:
             httpGet:
               path: /actuator/health/liveness
               port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
             periodSeconds: 5
+            failureThreshold: 24
             timeoutSeconds: 3
-            failureThreshold: 12
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

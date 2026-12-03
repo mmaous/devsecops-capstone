@@ -11,8 +11,10 @@ IMAGE_LEDGER   ?= $(REGISTRY)/$(OWNER)/$(REPO)/ledger-service
 VAULT_NS       ?= hcp-vault
 VAULT_POD      ?= vault-0
 KEYS_FILE      ?= secrets/keys.env
+SVC            ?= all
+SERVICE        ?= $(SVC)
 
-.PHONY: all help build-all build-frontend build-payments build-ledger push-all push-frontend push-payments push-ledger vault-status vault-unseal clean
+.PHONY: all help build-all build-frontend build-payments build-ledger push-all push-frontend push-payments push-ledger vault-status vault-unseal sync-digests clean
 
 all: build-all
 
@@ -28,6 +30,7 @@ help:
 	@echo "  make push-ledger     - Push ledger-service image to ghcr.io"
 	@echo "  make vault-status    - Check Vault seal status in $(VAULT_NS)"
 	@echo "  make vault-unseal    - Unseal Vault using $(KEYS_FILE)"
+	@echo "  make sync-digests    - Fetch latest GHCR sha256 digests (SVC=frontend|payments|ledger|all)"
 	@echo ""
 	@echo "Variables (override as needed):"
 	@echo "  ENGINE   = $(ENGINE) (podman or docker)"
@@ -92,3 +95,31 @@ vault-unseal:
 		kubectl exec -n $(VAULT_NS) $(VAULT_POD) -- vault operator unseal "$$k" >/dev/null; \
 	done
 	@kubectl exec -n $(VAULT_NS) $(VAULT_POD) -- vault status
+
+sync-digests:
+	@case "$(SERVICE)" in \
+		frontend) pairs="frontend:infra/kubernetes/frontend/01-deployment.yaml" ;; \
+		payments|payments-service) pairs="payments-service:infra/kubernetes/payments/02-deployment.yaml" ;; \
+		ledger|ledger-service) pairs="ledger-service:infra/kubernetes/ledger/02-deployment.yaml" ;; \
+		all) pairs="frontend:infra/kubernetes/frontend/01-deployment.yaml payments-service:infra/kubernetes/payments/02-deployment.yaml ledger-service:infra/kubernetes/ledger/02-deployment.yaml" ;; \
+		*) echo "Invalid SVC='$(SERVICE)'. Use: frontend | payments | ledger | all"; exit 1 ;; \
+	esac; \
+	for pair in $$pairs; do \
+		svc=$${pair%%:*}; \
+		manifest=$${pair#*:}; \
+		digest=$$(gh api "/users/$(OWNER)/packages/container/$(REPO)%2F$$svc/versions?per_page=20" \
+			--jq '[.[] | select(.metadata.container.tags | any(startswith("sha-")))] | .[0].name' 2>/dev/null || true); \
+		if ! echo "$$digest" | grep -qE '^sha256:[a-f0-9]{64}$$'; then \
+			tag="sha-$$(git log -n 1 --format=%H -- $$svc)"; \
+			token=$${GHCR_TOKEN:-$$(gh auth token 2>/dev/null || true)}; \
+			reg_token=$$(curl -fsSL $${token:+-u "$(OWNER):$$token"} \
+				"https://ghcr.io/token?scope=repository:$(OWNER)/$(REPO)/$$svc:pull" | jq -r .token); \
+			digest=$$(curl -fsSI -H "Authorization: Bearer $$reg_token" \
+				-H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+				"https://ghcr.io/v2/$(OWNER)/$(REPO)/$$svc/manifests/$$tag" \
+				| awk -F': ' 'tolower($$1)=="docker-content-digest"{print $$2}' | tr -d '\r'); \
+		fi; \
+		echo "$$digest" | grep -qE '^sha256:[a-f0-9]{64}$$' || { echo "Error: failed to fetch valid sha256 digest for $$svc (got: '$$digest')"; exit 1; }; \
+		sed -i.bak -E "s|(image: $(REGISTRY)/$(OWNER)/$(REPO)/$$svc)@sha256:[a-f0-9]+|\1@$$digest|" "$$manifest" && rm -f "$$manifest.bak"; \
+		echo "==> $$svc -> $$digest ($$manifest)"; \
+	done

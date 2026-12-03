@@ -38,7 +38,11 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          image: ghcr.io/mmaous/devsecops-capstone/payments-service@sha256:8fcfd712ff98669b35c0ec89731ddba3f4d905238e7c6eb8e63092f4b7220889
+          image: ghcr.io/mmaous/devsecops-capstone/payments-service@sha256:bc6159069d46ddcf8d8be66550780a5855c4da82233b75217392c4571de447e0
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
           env:
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres.payments-cde.svc.cluster.local:5432/payments"
@@ -51,9 +55,11 @@ spec:
             httpGet:
               path: /actuator/health/liveness
               port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
             periodSeconds: 5
+            failureThreshold: 24
             timeoutSeconds: 3
-            failureThreshold: 12
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
