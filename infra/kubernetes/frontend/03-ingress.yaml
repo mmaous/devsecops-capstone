@@ -3,6 +3,8 @@ kind: Ingress
 metadata:
   name: frontend-ingress
   namespace: edge
+  annotations:
+    cert-manager.io/cluster-issuer: internal-ca-issuer
 spec:
   ingressClassName: nginx
   tls:

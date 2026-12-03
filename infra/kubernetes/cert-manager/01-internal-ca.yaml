@@ -1,0 +1,35 @@
+---
+# 1. Bootstrap self-signed ClusterIssuer (used only to mint the internal Root CA)
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  selfSigned: {}
+---
+# 2. Internal Root CA Certificate stored in cert-manager namespace
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mmlabs-internal-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: mmlabs-internal-ca
+  secretName: mmlabs-internal-ca-secret
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# 3. Internal CA ClusterIssuer used by Ingresses across namespaces
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: internal-ca-issuer
+spec:
+  ca:
+    secretName: mmlabs-internal-ca-secret

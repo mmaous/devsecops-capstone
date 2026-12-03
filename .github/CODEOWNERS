@@ -1,0 +1,6 @@
+# Require security/platform owner review on sensitive infrastructure, policies, and CI
+* @mmaous
+/infra/ @mmaous
+/policies/ @mmaous
+/.github/ @mmaous
+/docs/compliance/ @mmaous
